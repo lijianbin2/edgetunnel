@@ -1,11 +1,19 @@
-name: Pages Monthly Deploy（每月1号云端更新）
+name: Workers Monthly Deploy（每月1号云端更新）
 
 # 每月1号 00:05 UTC（北京 08:05）在 GitHub 云端执行：
 #   1) 从上游 cmliu/edgetunnel 文件级同步 _worker.js（防历史分叉冲突）
 #   2) 有变化则 commit + push 回本仓
-#   3) wrangler pages deploy 直传部署到 Pages 项目 edgetunnel
+#   3) wrangler deploy 部署到 Worker `edgetunnel`（路由 edge.81938193.xyz/*）
+#
+# 说明：原 Pages 项目 edgetunnel 已被 Cloudflare 封禁（8000119，
+# "Your Pages project has been blocked. Contact abusereply@cloudflare.com."），
+# 上传新部署一律被拒，故改走 Workers。Pages 那份 2026-10-08 的旧版仍在，作为兜底。
+#
 # 需要的 Secrets（Settings → Secrets and variables → Actions）：
-#   CLOUDFLARE_API_TOKEN（自建，见 LIVE 文档）、CLOUDFLARE_ACCOUNT_ID（已配好）
+#   CLOUDFLARE_API_TOKEN（需含 Account → Workers Scripts:Edit）
+#   CLOUDFLARE_ACCOUNT_ID
+# 运行时变量 UUID / ADMIN 以 Worker secret 形式保存在 Cloudflare 侧，
+# wrangler deploy 不会覆盖或删除 secret，因此不必写进本仓库。
 
 on:
   schedule:
@@ -15,9 +23,13 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: workers-monthly-deploy
+  cancel-in-progress: false
+
 jobs:
   update-and-deploy:
-    name: Sync upstream and deploy to Pages
+    name: Sync upstream and deploy to Workers
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,15 +56,9 @@ jobs:
             echo "_worker.js already matches upstream tip, skip commit."
           fi
 
-      - name: Prepare deploy dir
-        run: |
-          rm -rf pages-deploy
-          mkdir -p pages-deploy
-          cp _worker.js pages-deploy/
-
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy pages-deploy --project-name=edgetunnel --branch=main
+          command: deploy

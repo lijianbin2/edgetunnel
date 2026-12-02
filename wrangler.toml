@@ -1,8 +1,11 @@
 name = "edgetunnel"
 main = "_worker.js"
-compatibility_date = "2025-11-04"
-keep_vars = true
+compatibility_date = "2026-10-10"
 
+# Worker `edgetunnel` 绑定同名 KV，沿用 Pages 时期的数据（config.json / cf.json / tg.json / log.json）
 [[kv_namespaces]]
 binding = "KV"
 id = "849ed40175c94ed1aefd1861106ef913"
+
+# 注意：UUID / ADMIN 以 Worker secret 形式保存在 Cloudflare 侧（不在本文件中），
+# wrangler deploy 不会删除 secret，所以不要把这些值写进仓库。
