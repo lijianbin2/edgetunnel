@@ -62,3 +62,19 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+
+      # 冒烟测试：robots.txt 是 edgetunnel 唯一免鉴权的固定响应（200 / "User-agent: * Disallow: /"）。
+      # 部署后如果 Worker 起不来（历史上出现过一次 1101），这一步会让 workflow 直接红，而不是静默失效。
+      - name: Smoke test edge.81938193.xyz
+        run: |
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://edge.81938193.xyz/robots.txt || true)
+            echo "attempt $i -> HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "✅ Worker is serving normally"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::edge.81938193.xyz/robots.txt 未返回 200，Worker 可能启动失败，请到 Cloudflare 控制台检查"
+          exit 1
